@@ -1,0 +1,10 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Welcome back"
+- assertVisible: "Work Email"
+- assertVisible: "Password"
+- tapOn: "Sign in securely"
+- assertVisible: "Enter a valid work email address."
+- assertVisible: "Enter your password."

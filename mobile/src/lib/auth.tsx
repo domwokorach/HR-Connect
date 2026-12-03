@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { errorMessage, get, loginRequest, logoutRequest, refreshSession, setSessionExpiredHandler, type SessionUser } from '@/services/api';
+import { describeError, get, loginRequest, logoutRequest, refreshSession, setSessionExpiredHandler, type SessionUser } from '@/services/api';
 import type { CompanySettings, Role } from './types';
 
 interface AuthState {
@@ -12,7 +12,7 @@ interface AuthState {
   profile: { fullName: string; email: string } | null;
   employee: { id: string; fullName: string } | null;
   settings: CompanySettings;
-  signIn: (email: string, password: string, remember?: boolean) => Promise<string | null>;
+  signIn: (email: string, password: string, remember?: boolean) => Promise<ReturnType<typeof describeError> | null>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     employee: user?.employeeId ? { id: user.employeeId, fullName: user.fullName } : null,
     settings,
     signIn: async (email, password, remember = true) => {
-      try { const u = await loginRequest(email.trim(), password, remember); setSessionExpired(false); setUser(u); await loadSettings(); return null; } catch (e) { return errorMessage(e); }
+      try { const u = await loginRequest(email.trim(), password, remember); setSessionExpired(false); setUser(u); await loadSettings(); return null; } catch (e) { return describeError(e); }
     },
     signOut: async () => { await logoutRequest(); setSessionExpired(false); setUser(null); },
     refresh: async () => { await loadSettings(); },

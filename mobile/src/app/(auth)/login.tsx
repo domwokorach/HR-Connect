@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AUTH, AuthAlert, EmailField, FieldError, ForgotPasswordLink, FormHeading, HeroPanel, PasswordField, RememberMe, SecureSignInButton, useAuthType, type SignInStatus } from '@/components/auth/auth';
@@ -27,33 +27,35 @@ function SignInForm({ compact }: { compact: boolean }) {
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [status, setStatus] = useState<SignInStatus>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Awaited<ReturnType<typeof signIn>>>(null);
+  const submitting = useRef(false);
   const [fieldErr, setFieldErr] = useState<{ email?: string; password?: string }>({});
   const busy = status !== 'idle';
 
   const submit = async () => {
-    if (busy) return;
+    if (submitting.current) return;
     const errs: typeof fieldErr = {};
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) errs.email = 'Enter a valid work email address.';
     if (!password) errs.password = 'Enter your password.';
     setFieldErr(errs);
     if (Object.keys(errs).length) return;
+    submitting.current = true;
     setStatus('loading'); setError(null);
     const err = await signIn(email, password, remember);
-    if (err) { setStatus('idle'); setError(err === 'Invalid email or password' ? 'Incorrect email or password. Please try again.' : err); }
+    if (err) { submitting.current = false; setStatus('idle'); setError(err); }
     else setStatus('success'); // the redirect to the role's dashboard follows from the session
   };
 
   return (
     <View style={{ width: '100%', maxWidth: FORM_MAX_WIDTH, gap: 24 }}>
       <FormHeading compact={compact} />
-      {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
+      {error ? <AuthAlert tone="error">{error.message}</AuthAlert> : null}
       {status === 'success' ? <AuthAlert tone="success">Signed in. Redirecting to your dashboard…</AuthAlert> : null}
       {sessionExpired && !error && status === 'idle' ? <AuthAlert tone="warning">Your session expired. Please sign in again.</AuthAlert> : null}
       <View style={{ gap: 20 }}>
-        <EmailField value={email} onChangeText={(v) => { setEmail(v); setFieldErr((f) => ({ ...f, email: undefined })); }} error={!!fieldErr.email || !!error} disabled={busy} onSubmitEditing={submit} />
+        <EmailField value={email} onChangeText={(v) => { setEmail(v); setFieldErr((f) => ({ ...f, email: undefined })); }} error={!!fieldErr.email || error?.kind === 'credentials'} disabled={busy} onSubmitEditing={submit} />
         {fieldErr.email ? <FieldError>{fieldErr.email}</FieldError> : null}
-        <PasswordField value={password} onChangeText={(v) => { setPassword(v); setFieldErr((f) => ({ ...f, password: undefined })); }} error={!!fieldErr.password || !!error} disabled={busy} onSubmitEditing={submit} />
+        <PasswordField value={password} onChangeText={(v) => { setPassword(v); setFieldErr((f) => ({ ...f, password: undefined })); }} error={!!fieldErr.password || error?.kind === 'credentials'} disabled={busy} onSubmitEditing={submit} />
         {fieldErr.password ? <FieldError>{fieldErr.password}</FieldError> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 8 }}>
           <RememberMe checked={remember} onChange={setRemember} disabled={busy} />

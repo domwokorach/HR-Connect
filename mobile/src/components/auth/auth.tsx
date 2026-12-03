@@ -68,7 +68,7 @@ export function HeroPanel({ mode, topInset = 0, roomy = true }: { mode: AuthLayo
   const bottomPad = split ? 56 : compact ? 48 : 80; // stacked/compact leave room for the form sheet that overlaps the photo
   return (
     <View style={[{ backgroundColor: AUTH.navy, overflow: 'hidden', paddingHorizontal: split ? (roomy ? 64 : 48) : pad, paddingTop: pad - (split ? 0 : 8) + topInset, paddingBottom: bottomPad }, split ? { flex: 1 } : null, !split && !compact ? { minHeight: 368 + topInset } : null, compact ? { minHeight: 112 + topInset } : null]}>
-      <Image source={require('@/assets/images/login-hero.jpg')} contentFit="cover" contentPosition={position as never} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <Image source={require('@/assets/images/login-hero.jpg')} contentFit="cover" contentPosition={position as never} alt="" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
       <Svg pointerEvents="none" width="100%" height="100%" preserveAspectRatio="none" style={{ position: 'absolute', top: 0, left: 0 }}>
         <Defs>
           <LinearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
@@ -175,7 +175,7 @@ export function AuthAlert({ tone, children }: { tone: 'error' | 'success' | 'war
 export function RememberMe({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const type = useAuthType();
   return (
-    <Pressable onPress={() => onChange(!checked)} disabled={disabled} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} accessibilityRole="checkbox" accessibilityLabel="Remember me" accessibilityState={{ checked, disabled }}
+    <Pressable onPress={() => onChange(!checked)} disabled={disabled} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} accessibilityRole="checkbox" accessibilityLabel="Remember me" accessibilityState={{ checked, disabled }} aria-checked={checked} aria-disabled={disabled}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: disabled ? 0.6 : 1 }}>
       {({ focused }: PS) => (
         <>
