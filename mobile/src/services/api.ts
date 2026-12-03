@@ -14,7 +14,7 @@ interface AuthResponse { accessToken: string; refreshToken?: string; user: Sessi
 let onExpired: () => void = () => {};
 export const setSessionExpiredHandler = (fn: () => void) => { onExpired = fn; };
 
-export type ErrorKind = 'config' | 'offline' | 'denied' | 'maintenance' | 'database' | 'server' | 'rate' | 'credentials' | 'expired' | 'other';
+export type ErrorKind = 'config' | 'offline' | 'denied' | 'disabled' | 'maintenance' | 'database' | 'server' | 'rate' | 'credentials' | 'expired' | 'other';
 
 /** Dev-only breadcrumb with the original failure; only method/url/status/code, never bodies, headers or tokens. */
 function logDiagnostic(e: AxiosError, code?: string) {
@@ -35,6 +35,7 @@ export function describeError(e: unknown): { kind: ErrorKind; message: string; r
       if (e.config?.url?.startsWith('/auth/login')) return { kind: 'credentials', message: 'Incorrect email or password.', retryable: false };
       return { kind: 'expired', message: 'Your session has expired. Please sign in again.', retryable: false };
     }
+    if (body?.code === 'ACCOUNT_DISABLED') return { kind: 'disabled', message: 'This account is disabled. Please contact your administrator.', retryable: false };
     if (status === 403) return { kind: 'denied', message: body?.error ?? 'You do not have permission to view this.', retryable: false };
     // Schema behind the code needs an administrator to apply migrations; retrying cannot help.
     if (body?.code === 'SCHEMA_OUT_OF_DATE') return { kind: 'maintenance', message: 'Database maintenance is required. Please contact your administrator.', retryable: false };
