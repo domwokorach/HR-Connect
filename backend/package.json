@@ -14,7 +14,11 @@
     "db:seed": "tsx prisma/seed.ts",
     "admin:init": "tsx prisma/admin-init.ts",
     "db:reset": "prisma migrate reset --force",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:unit": "vitest run tests/attendance-calc.test.ts",
+    "test:integration": "vitest run tests/workflows.test.ts tests/workplace.test.ts tests/cybersource.test.ts",
+    "test:api": "vitest run tests/auth.test.ts tests/staff-access.test.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -40,6 +44,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.6",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

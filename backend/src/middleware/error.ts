@@ -5,6 +5,19 @@ import { HttpError } from '../lib/errors';
 
 export function notFoundHandler(_req: Request, res: Response) { res.status(404).json({ error: 'Not found' }); }
 
+export function databaseDiagnostic(err: unknown) {
+  const e = err as { code?: string; errorCode?: string; message?: string } | undefined;
+  const rawCode = e?.errorCode ?? e?.code;
+  const prismaCode = typeof rawCode === 'string' && /^P\d{4}$/.test(rawCode) ? rawCode : undefined;
+  const message = e?.message ?? '';
+  const category = /could not locate the Query Engine|unable to require|openssl|libssl/i.test(message) ? 'query-engine'
+    : /error validating datasource|the URL must start|invalid connection string/i.test(message) ? 'connection-string'
+    : /authentication failed|credentials.*not valid/i.test(message) ? 'credentials'
+    : /can.t reach database|connection refused|connection timed out/i.test(message) ? 'network'
+    : undefined;
+  return { prismaCode, category };
+}
+
 /** One JSON line per failure, so a 500 can be traced from the log without the client ever seeing internals. */
 function logFailure(err: unknown, req: Request, status: number, code: string) {
   const e = err as { name?: string; message?: string; code?: string; meta?: unknown; stack?: string };
@@ -30,7 +43,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   }
   if (typeof err === 'object' && err && 'type' in err && (err as { type: string }).type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });
   if (err instanceof Prisma.PrismaClientInitializationError) {
-    logFailure(err, req, 503, 'DATABASE_UNAVAILABLE');
+    console.error(JSON.stringify({ code: 'DATABASE_UNAVAILABLE', operation: 'query', ...databaseDiagnostic(err) }));
     return res.status(503).json({ error: 'The database is currently unreachable. Please try again shortly.', code: 'DATABASE_UNAVAILABLE' });
   }
   if (process.env.NODE_ENV !== 'test') logFailure(err, req, 500, 'INTERNAL');

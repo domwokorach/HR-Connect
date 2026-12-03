@@ -4,7 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { configErrors, corsOrigins, isProd } from './config';
 import { prisma } from './lib/prisma';
-import { errorHandler, notFoundHandler } from './middleware/error';
+import { databaseDiagnostic, errorHandler, notFoundHandler } from './middleware/error';
 import { handleWebhook } from './integrations/cybersource/cybersource.service';
 import { router } from './routes';
 
@@ -17,6 +17,7 @@ export function createApp() {
     // native apps send no Origin; in development any localhost / 127.0.0.1 port is allowed (Expo Web may pick another port)
     origin: (origin, cb) => cb(null, !origin || corsOrigins.includes(origin) || (!isProd && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))),
     credentials: true, // lets the browser send the HttpOnly refresh cookie
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Client-Type'],
   }));
   // Webhook needs the exact raw bytes for signature verification, so it is mounted before the JSON parser.
@@ -26,11 +27,18 @@ export function createApp() {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.get('/', (_req, res) => res.json({ application: 'HR Connect API', status: 'operational', service: 'HR Connect Backend' }));
-  app.get('/health', (_req, res) => res.json({ ok: true })); // liveness only: no dependencies
-  app.get('/ready', async (_req, res) => { // readiness: config + database; reports state, never details
-    const config = configErrors.length === 0;
-    const database = config && await prisma.$queryRaw`SELECT 1`.then(() => true, () => false);
-    res.status(config && database ? 200 : 503).json({ ready: config && database, config, database });
+  app.get(['/health', '/api/health'], (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'healthy' }));
+  app.get(['/ready', '/api/ready'], async (_req, res) => {
+    const configured = configErrors.length === 0;
+    const database = configured && await prisma.$queryRaw`SELECT 1`.then(() => true, (err: unknown) => {
+      console.error(JSON.stringify({ code: 'DATABASE_UNAVAILABLE', operation: 'readiness', ...databaseDiagnostic(err) }));
+      return false;
+    });
+    res.set('Cache-Control', 'no-store').status(configured && database ? 200 : 503).json(
+      configured && database
+        ? { status: 'healthy', database: 'connected' }
+        : { status: 'unavailable', database: 'disconnected' },
+    );
   });
   app.use('/api', (_req, res, next) => (configErrors.length ? res.status(503).json({ error: 'Server is misconfigured', code: 'CONFIG_INVALID' }) : next()), router);
   app.use(notFoundHandler);

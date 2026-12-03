@@ -9,7 +9,27 @@ vi.mock('../src/services/mailer', () => ({ sendMail: async (_to: string, _s: str
 beforeAll(resetDb);
 beforeEach(async () => { await resetDb(); await seedBasic(); });
 
+it('serves unauthenticated health and readiness with a live database', async () => {
+  const health = await request(app).get('/api/health');
+  expect(health.status).toBe(200);
+  expect(health.body).toEqual({ status: 'healthy' });
+  const ready = await request(app).get('/api/ready');
+  expect(ready.status).toBe(200);
+  expect(ready.body).toEqual({ status: 'healthy', database: 'connected' });
+  expect(ready.headers['cache-control']).toBe('no-store');
+});
+
 describe('authentication', () => {
+  it('distinguishes a disabled account only after its password has been verified', async () => {
+    await prisma.user.update({ where: { email: 'staff@test.io' }, data: { isActive: false } });
+    const disabled = await request(app).post('/api/auth/login').set(mobile).send({ email: 'staff@test.io', password: PASSWORD });
+    expect(disabled.status).toBe(403);
+    expect(disabled.body).toEqual({ error: 'This account is disabled. Please contact your administrator.', code: 'ACCOUNT_DISABLED' });
+    const wrongPassword = await request(app).post('/api/auth/login').set(mobile).send({ email: 'staff@test.io', password: 'wrong-wrong-1' });
+    expect(wrongPassword.status).toBe(401);
+    expect(wrongPassword.body.code).toBe('UNAUTHORIZED');
+  });
+
   it('logs in and returns a short-lived signed access token (never the role from the client)', async () => {
     const { res } = await login('manager');
     expect(res.status).toBe(200);
@@ -137,7 +157,9 @@ describe('authentication', () => {
     const emp = await prisma.employee.findUniqueOrThrow({ where: { email: 'staff@test.io' } });
     expect((await request(app).delete(`/api/employees/${emp.id}`).set(authed(adminToken))).status).toBe(200);
     expect((await request(app).get('/api/auth/me').set(authed(token))).status).toBe(401);
-    expect((await login('staff')).res.status).toBe(401);
+    const disabledLogin = (await login('staff')).res;
+    expect(disabledLogin.status).toBe(403);
+    expect(disabledLogin.body.code).toBe('ACCOUNT_DISABLED');
   });
 
   it('only admins can register logins', async () => {

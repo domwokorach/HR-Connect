@@ -10,7 +10,10 @@ import { revokeRefresh, rotateRefresh, signAccess } from '../services/tokens';
 import { changePasswordBody, forgotBody, loginBody, refreshBody, registerBody, resetBody } from '../validators/auth';
 
 const COOKIE = 'hrc_rt';
-const cookieOpts = (persistent = true): CookieOptions => ({ httpOnly: true, secure: isProd, sameSite: 'lax', path: '/api/auth', ...(persistent ? { maxAge: config.REFRESH_TOKEN_TTL_DAYS * 86400_000 } : {}) }); // no maxAge = session cookie
+// The production web UI and API are separate origins, so the refresh cookie must be
+// explicitly cross-site. Requiring X-Client-Type on every cookie-backed auth request
+// forces a CORS preflight and prevents a third-party form from exercising the cookie.
+const cookieOpts = (persistent = true): CookieOptions => ({ httpOnly: true, secure: isProd, sameSite: isProd ? 'none' : 'lax', path: '/api/auth', ...(persistent ? { maxAge: config.REFRESH_TOKEN_TTL_DAYS * 86400_000 } : {}) }); // no maxAge = session cookie
 
 /** Native apps keep the refresh token in SecureStore (sent in the body); browsers get an HttpOnly cookie that JS cannot read. */
 const clientType = (req: Request) => {

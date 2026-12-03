@@ -25,13 +25,12 @@ export async function login(email: string, password: string, userAgent?: string,
   if (!user) { await argon2.verify(await DUMMY_HASH, password).catch(() => false); throw unauthorized('Invalid email or password'); }
   if (user.lockedUntil && user.lockedUntil > new Date()) throw new HttpError(429, 'Too many failed attempts. Try again later.', 'LOCKED');
   const ok = await argon2.verify(user.passwordHash, password).catch(() => false);
-  if (!ok || !user.isActive) {
-    if (!ok) {
-      const fails = user.failedLogins + 1;
-      await prisma.user.update({ where: { id: user.id }, data: fails >= MAX_FAILS ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) } : { failedLogins: fails } });
-    }
+  if (!ok) {
+    const fails = user.failedLogins + 1;
+    await prisma.user.update({ where: { id: user.id }, data: fails >= MAX_FAILS ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) } : { failedLogins: fails } });
     throw unauthorized('Invalid email or password');
   }
+  if (!user.isActive) throw new HttpError(403, 'This account is disabled. Please contact your administrator.', 'ACCOUNT_DISABLED');
   await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
   const refresh = await issueRefresh(user.id, userAgent, remember);
   return { user: publicUser(user), accessToken: signAccess(user), refreshToken: refresh.token, persistent: remember };
